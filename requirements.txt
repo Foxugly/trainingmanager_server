@@ -27,9 +27,9 @@ attrs==26.1.0 \
     # via
     #   jsonschema
     #   referencing
-boto3==1.44.14 \
-    --hash=sha256:46d88885d6ef1863ef0f3622300a61c69f7d95424819751077c80ddebc4ca461 \
-    --hash=sha256:e32345c0439e94fb08c1c806578ea7b86ecd446fd7c7c0960bc1742fd89aaabe
+boto3==1.44.15 \
+    --hash=sha256:1d8db9d5c4cd9a5efa7cf72ebf7652413dc2a84d46164a4e1a516618ed6fab40 \
+    --hash=sha256:578f6f3c6fa240ab822978e10824643407e18f5e8cd88d7dec0872fc37e9a5d9
     # via -r requirements.in
 botocore==1.44.15 \
     --hash=sha256:60a9b482f0a4ba662fb9f33fd5ace3e59ef3ae6046fd6020250837554e3dbafa \
