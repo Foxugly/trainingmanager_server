@@ -16,7 +16,7 @@ anthropic==2.17.0
 firebase-admin==7.8.0
 boto3==1.44.18              # AWS SDK — S3 presigned URLs for file attachments (instance role creds)
 redis==8.2.0                  # shared DRF throttle cache when CACHE_URL is set (settings/base.py)
-psycopg[binary]>=3.3.9,<4      # PostgreSQL driver (prod; sqlite/dev needs nothing)
+psycopg[binary]>=3.3.10,<4     # PostgreSQL driver (prod; sqlite/dev needs nothing)
 django-otp==1.7.5            # mandatory TOTP 2FA on /admin/ (admin_2fa/)
 qrcode==8.2                  # enrolment QR code, pure SVG (no Pillow)
 
