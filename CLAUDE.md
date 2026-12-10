@@ -168,7 +168,7 @@ Two AI-driven endpoints: `POST /api/v1/programs/{id}/generate-events/` (Claude g
 
 ## Admin 2FA
 
-`/admin/` requires a TOTP second factor for **every** staff account (django-otp 1.7.5 + qrcode 8.2,
+`/admin/` requires a TOTP second factor for **every** staff account (django-otp 1.8.0 + qrcode 8.2,
 app `admin_2fa/`, ported from the fleet reference in Poker_server). API/JWT users see nothing of it
 (`tests/test_admin_2fa_api_unchanged.py`); the OpenAPI schema is unchanged.
 
