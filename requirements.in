@@ -11,7 +11,7 @@ django-filter==26.2
 drf-nested-routers==0.96.0
 django-modeltranslation==0.20.6
 nh3==0.3.8                   # Rust/ammonia HTML sanitizer (replaced bleach) — tools/html_sanitizer.py
-icalendar==7.3.2             # RFC 5545 .ics generation for the per-user calendar feed
+icalendar==7.3.3             # RFC 5545 .ics generation for the per-user calendar feed
 anthropic==2.19.0
 firebase-admin==7.8.0
 boto3==1.44.18              # AWS SDK — S3 presigned URLs for file attachments (instance role creds)
