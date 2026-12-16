@@ -18,7 +18,7 @@ boto3==1.45.0              # AWS SDK — S3 presigned URLs for file attachments 
 redis==8.2.1                  # shared DRF throttle cache when CACHE_URL is set (settings/base.py)
 psycopg[binary]>=3.3.10,<4     # PostgreSQL driver (prod; sqlite/dev needs nothing)
 django-otp==1.8.1            # mandatory TOTP 2FA on /admin/ (admin_2fa/)
-qrcode==8.2                  # enrolment QR code, pure SVG (no Pillow)
+qrcode==8.3                  # enrolment QR code, pure SVG (no Pillow)
 
 # --- prod serving / observability (OPERATIONS.md §3.3 / §3.8) ---
 gunicorn==27.0.1
