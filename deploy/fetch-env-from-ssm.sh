@@ -14,11 +14,15 @@
 #   - aws failure stops the script before touching $ENV_FILE (last valid kept);
 #   - refuses to write an empty result;
 #   - rejects any value containing a newline (would corrupt the EnvironmentFile);
-#   - writes atomically (.env.tmp -> mv) with mode 640, owner django:www-data;
+#   - writes atomically (.env.tmp -> mv) with mode 640, owner tm:tm;
 #   - exits non-zero on any failure -> tm-gunicorn (Requires=) won't start.
 # =============================================================================
 set -euo pipefail
 umask 077   # temp files (which briefly hold decrypted secrets) are root-only.
+
+# Always the instance role, also when the deploy runs this with HOME=/root: root's
+# certbot credentials have no SSM right (OPERATIONS.md §3.31).
+export AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_CONFIG_FILE=/dev/null
 
 SSM_PREFIX="/tm/prod"
 AWS_REGION="eu-west-1"
@@ -26,14 +30,14 @@ RUN_DIR="/run/tm"
 ENV_FILE="$RUN_DIR/.env"
 TMP_FILE="$RUN_DIR/.env.tmp"
 RAW_FILE="$RUN_DIR/.ssm.json"
-OWNER="django:www-data"
+OWNER="tm:tm"
 
 mkdir -p "$RUN_DIR"
-# Dir must be traversable by the django service user (the .env itself stays 640,
-# so its contents remain protected). 750 root:www-data — owner root writes it;
-# the www-data group (django is a member) gets r-x to traverse; "other" nothing.
+# Dir must be traversable by the service user (the .env itself stays 640,
+# so its contents remain protected). 750 root:tm — owner root writes it;
+# its own group gets r-x to traverse; the other sites of the box get nothing.
 chmod 750 "$RUN_DIR"
-chown root:www-data "$RUN_DIR"
+chown root:tm "$RUN_DIR"
 
 # Fetch raw JSON to a file first. If aws errors (IAM/IMDS/network), we stop here
 # (set -e) and the previous $ENV_FILE is left untouched.

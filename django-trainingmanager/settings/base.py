@@ -173,7 +173,8 @@ MODELTRANSLATION_LANGUAGES = ("fr", "nl", "en", "it", "es")
 MODELTRANSLATION_FALLBACK_LANGUAGES = {"default": ("fr",)}
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# In prod: a folder outside the code, the only one nginx reads.
+STATIC_ROOT = env("STATIC_ROOT", default="") or BASE_DIR / "staticfiles"
 
 AUTH_USER_MODEL = "customuser.CustomUser"
 

@@ -15,8 +15,9 @@ timeout = 120          # > the 60s AI ceiling, with headroom.
 graceful_timeout = 30
 keepalive = 5
 
-accesslog = "/var/log/tm/gunicorn-access.log"
-errorlog = "/var/log/tm/gunicorn-error.log"
+# Requests: nginx (/var/log/nginx/tm-access.log). Errors: journalctl -u tm-gunicorn.
+accesslog = None
+errorlog = "-"
 loglevel = "info"
 
 preload_app = True

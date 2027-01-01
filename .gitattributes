@@ -3,7 +3,6 @@
 deploy/**/*.sh        text eol=lf
 deploy/**/*.service   text eol=lf
 deploy/**/*.conf      text eol=lf
-deploy/sudoers/*      text eol=lf
 .github/workflows/*   text eol=lf
 # PowerShell seed helper is Windows-only.
 deploy/*.ps1          text eol=crlf
