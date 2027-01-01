@@ -2,21 +2,26 @@
 # =============================================================================
 # Training Manager API — Deployment script
 #
-# Run on the box as 'django' (by GitHub Actions via OIDC→SSM, or manually):
-#   /var/www/django_websites/trainingmanager_server/deploy/deploy.sh
+# Run on the box as 'tm' (by GitHub Actions via OIDC→SSM, or manually):
+#   /srv/tm/trainingmanager_server/deploy/deploy.sh
 # =============================================================================
 set -euo pipefail
 umask 027   # new dirs 750 / files 640 from git/pip/collectstatic (OPERATIONS.md §3.1/§3.2)
 
-APP_DIR="/var/www/django_websites/trainingmanager_server"
+APP_DIR="/srv/tm/trainingmanager_server"
 VENV="$APP_DIR/.venv"
 export DJANGO_SETTINGS_MODULE="django-trainingmanager.settings.prod"
+
+export STATIC_ROOT=/srv/tm/static
 
 cd "$APP_DIR"
 
 echo ">>> Pulling latest code..."
+# The CI passes the SHA that root checked is on main; a manual run follows main.
+TARGET="${1:-origin/main}"
 git fetch origin main
-git reset --hard origin/main
+git cat-file -e "$TARGET^{commit}"
+git reset --hard "$TARGET"
 
 # The venv must run on $PYTHON (deadsnakes python3.14, root-owned in /usr/bin).
 # A venv on another version is rebuilt at its final path — never built
@@ -84,42 +89,11 @@ echo ">>> Collecting static files..."
 "$VENV/bin/python" manage.py collectstatic --noinput
 
 echo ">>> Normalizing permissions (idempotent: dirs 750 / files 640, no o-rwx, no g-w)..."
-# deploy.sh runs as django, which OWNS the whole tree (primary group www-data),
+# deploy.sh runs as the user which OWNS the whole tree,
 # so this needs NO sudo. chown first (fixes any group drift), then chmod (drop
 # group-write + all "other"). Owner bits untouched -> execute preserved.
-chown -R django:www-data "$APP_DIR"
+chown -R tm:tm "$APP_DIR"
 chmod -R g-w,o-rwx "$APP_DIR"
 
-# NOTE: tm-env-fetch is intentionally NOT restarted here — a code deploy keeps
-# the env already in /run/tm/.env. To pick up changed SSM values:
-#   sudo systemctl restart tm-env-fetch && sudo systemctl restart tm-gunicorn
-echo ">>> Restarting service..."
-sudo /bin/systemctl restart tm-gunicorn
-
-echo ">>> Health check..."
-# Verify the freshly-restarted app actually serves before declaring success, so
-# a broken deploy goes RED (operator alerted) instead of green-but-broken.
-# We do NOT auto-roll-back: this deploy may have applied forward migrations, and
-# reverting code under new migrations is unsafe — rollback is a manual decision
-# (git reset to the prior SHA, review migrations, restart).
-BIND=$(grep -oE '127\.0\.0\.1:[0-9]+' deploy/gunicorn.conf.py | head -1)
-BIND=${BIND:-127.0.0.1:8005}
-# The app enforces ALLOWED_HOSTS and redirects http->https; send a permitted
-# Host and the proxy's forwarded-proto so the loopback probe reaches /health.
-HEALTH_HOST=$(printf '%s' "${ALLOWED_HOSTS:-localhost}" | cut -d, -f1)
-health_code=000
-for _ in $(seq 1 15); do
-    health_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
-        -H "Host: ${HEALTH_HOST}" -H "X-Forwarded-Proto: https" \
-        "http://${BIND}/api/v1/health/" 2>/dev/null || echo 000)
-    [ "$health_code" = "200" ] && break
-    sleep 2
-done
-if [ "$health_code" != "200" ]; then
-    echo "ERROR: post-restart health check FAILED (last HTTP ${health_code} on http://${BIND}/api/v1/health/)." >&2
-    echo "The new code is live but unhealthy — investigate and, if needed, roll back manually." >&2
-    exit 1
-fi
-echo ">>> Health OK (HTTP 200)."
-
-echo ">>> Deploy complete."
+# No sudo: root restarts the service right after, then runs deploy/health-check.sh.
+echo ">>> Code ready."

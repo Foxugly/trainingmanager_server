@@ -181,8 +181,9 @@ jobs:
 
     steps:
       # Deploy is OIDC -> SSM (no long-lived SSH key). AWS-RunShellScript runs as
-      # root and invokes deploy.sh as django (git reset, pip, migrate,
-      # collectstatic, perms, restart via the tm-deploy sudoers grant). Secrets
+      # root and invokes deploy.sh as tm (git reset, pip, migrate,
+      # collectstatic, perms); root installs the units and
+      # nginx files, then restarts the service. Secrets
       # stay in SSM (/tm/prod/*), fetched to /run/tm/.env at boot by tm-env-fetch.
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -196,10 +197,47 @@ jobs:
         env:
           INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
         run: |
-          cat > /tmp/ssm-params.json <<'EOF'
+          SHA="${{ github.sha }}"
+          APP=/srv/tm/trainingmanager_server
+          # Root reads what it installs from ITS OWN bare mirror (root:root 700), at the
+          # pushed SHA, after checking that it is on main - never from the app's checkout,
+          # whose .git the app could rewrite (app -> root escalation, OPERATIONS.md §3.11).
+          M=/var/lib/fleet-deploy/trainingmanager_server.git
+          GB="git --git-dir=$M show $SHA"
+          cat > /tmp/ssm-params.json <<EOF
           { "commands": [
-            "sudo -u django bash -c 'umask 027; cd /var/www/django_websites/trainingmanager_server && git fetch --quiet origin main && git reset --hard --quiet origin/main'",
-            "sudo -u django bash /var/www/django_websites/trainingmanager_server/deploy/deploy.sh"
+            "set -eu",
+            "export HOME=/root",
+            "install -d -m 700 -o root -g root /var/lib/fleet-deploy",
+            "[ -d $M ] || git init --quiet --bare $M",
+            "! git --git-dir=$M rev-parse --is-shallow-repository | grep -qx true || git --git-dir=$M fetch --quiet --unshallow https://github.com/Foxugly/trainingmanager_server.git refs/heads/main",
+            "git --git-dir=$M fetch --quiet https://github.com/Foxugly/trainingmanager_server.git refs/heads/main && git --git-dir=$M cat-file -e $SHA^{commit}",
+            "git --git-dir=$M merge-base --is-ancestor $SHA FETCH_HEAD || { echo REFUS : $SHA n est pas sur main >&2; exit 1; }",
+            "chown -R -h tm:tm $APP",
+            "sudo -u tm bash -c 'umask 027; cd $APP && git fetch --quiet origin main && git reset --hard --quiet $SHA'",
+            "$GB:deploy/fetch-env-from-ssm.sh > /usr/local/sbin/tm-env-fetch.sh.new && chown root:root /usr/local/sbin/tm-env-fetch.sh.new && chmod 0755 /usr/local/sbin/tm-env-fetch.sh.new && mv -f /usr/local/sbin/tm-env-fetch.sh.new /usr/local/sbin/tm-env-fetch.sh",
+            "$GB:deploy/systemd/tm-attachment-purge.service > /etc/systemd/system/tm-attachment-purge.service.new && chown root:root /etc/systemd/system/tm-attachment-purge.service.new && chmod 0644 /etc/systemd/system/tm-attachment-purge.service.new && mv -f /etc/systemd/system/tm-attachment-purge.service.new /etc/systemd/system/tm-attachment-purge.service",
+            "$GB:deploy/systemd/tm-attachment-purge.timer > /etc/systemd/system/tm-attachment-purge.timer.new && chown root:root /etc/systemd/system/tm-attachment-purge.timer.new && chmod 0644 /etc/systemd/system/tm-attachment-purge.timer.new && mv -f /etc/systemd/system/tm-attachment-purge.timer.new /etc/systemd/system/tm-attachment-purge.timer",
+            "$GB:deploy/systemd/tm-audit-purge.service > /etc/systemd/system/tm-audit-purge.service.new && chown root:root /etc/systemd/system/tm-audit-purge.service.new && chmod 0644 /etc/systemd/system/tm-audit-purge.service.new && mv -f /etc/systemd/system/tm-audit-purge.service.new /etc/systemd/system/tm-audit-purge.service",
+            "$GB:deploy/systemd/tm-audit-purge.timer > /etc/systemd/system/tm-audit-purge.timer.new && chown root:root /etc/systemd/system/tm-audit-purge.timer.new && chmod 0644 /etc/systemd/system/tm-audit-purge.timer.new && mv -f /etc/systemd/system/tm-audit-purge.timer.new /etc/systemd/system/tm-audit-purge.timer",
+            "$GB:deploy/systemd/tm-digest.service > /etc/systemd/system/tm-digest.service.new && chown root:root /etc/systemd/system/tm-digest.service.new && chmod 0644 /etc/systemd/system/tm-digest.service.new && mv -f /etc/systemd/system/tm-digest.service.new /etc/systemd/system/tm-digest.service",
+            "$GB:deploy/systemd/tm-digest.timer > /etc/systemd/system/tm-digest.timer.new && chown root:root /etc/systemd/system/tm-digest.timer.new && chmod 0644 /etc/systemd/system/tm-digest.timer.new && mv -f /etc/systemd/system/tm-digest.timer.new /etc/systemd/system/tm-digest.timer",
+            "$GB:deploy/systemd/tm-env-fetch.service > /etc/systemd/system/tm-env-fetch.service.new && chown root:root /etc/systemd/system/tm-env-fetch.service.new && chmod 0644 /etc/systemd/system/tm-env-fetch.service.new && mv -f /etc/systemd/system/tm-env-fetch.service.new /etc/systemd/system/tm-env-fetch.service",
+            "$GB:deploy/systemd/tm-gunicorn.service > /etc/systemd/system/tm-gunicorn.service.new && chown root:root /etc/systemd/system/tm-gunicorn.service.new && chmod 0644 /etc/systemd/system/tm-gunicorn.service.new && mv -f /etc/systemd/system/tm-gunicorn.service.new /etc/systemd/system/tm-gunicorn.service",
+            "$GB:deploy/systemd/tm-session-reminder.service > /etc/systemd/system/tm-session-reminder.service.new && chown root:root /etc/systemd/system/tm-session-reminder.service.new && chmod 0644 /etc/systemd/system/tm-session-reminder.service.new && mv -f /etc/systemd/system/tm-session-reminder.service.new /etc/systemd/system/tm-session-reminder.service",
+            "$GB:deploy/systemd/tm-session-reminder.timer > /etc/systemd/system/tm-session-reminder.timer.new && chown root:root /etc/systemd/system/tm-session-reminder.timer.new && chmod 0644 /etc/systemd/system/tm-session-reminder.timer.new && mv -f /etc/systemd/system/tm-session-reminder.timer.new /etc/systemd/system/tm-session-reminder.timer",
+            "$GB:deploy/systemd/tm-weekly-recap.service > /etc/systemd/system/tm-weekly-recap.service.new && chown root:root /etc/systemd/system/tm-weekly-recap.service.new && chmod 0644 /etc/systemd/system/tm-weekly-recap.service.new && mv -f /etc/systemd/system/tm-weekly-recap.service.new /etc/systemd/system/tm-weekly-recap.service",
+            "$GB:deploy/systemd/tm-weekly-recap.timer > /etc/systemd/system/tm-weekly-recap.timer.new && chown root:root /etc/systemd/system/tm-weekly-recap.timer.new && chmod 0644 /etc/systemd/system/tm-weekly-recap.timer.new && mv -f /etc/systemd/system/tm-weekly-recap.timer.new /etc/systemd/system/tm-weekly-recap.timer",
+            "systemctl daemon-reload",
+            "/usr/local/sbin/tm-env-fetch.sh",
+            "[ ! -f /etc/tm/fcm-service-account.json ] || { chown root:tm /etc/tm/fcm-service-account.json && chmod 640 /etc/tm/fcm-service-account.json; }",
+            "sudo -u tm bash $APP/deploy/deploy.sh $SHA",
+            "systemctl restart tm-gunicorn.service",
+            "systemctl enable --quiet --now tm-attachment-purge.timer tm-audit-purge.timer tm-digest.timer tm-session-reminder.timer tm-weekly-recap.timer",
+            "$GB:deploy/nginx/tm-limits.conf > /etc/nginx/conf.d/tm-limits.conf.new && chown root:root /etc/nginx/conf.d/tm-limits.conf.new && chmod 0644 /etc/nginx/conf.d/tm-limits.conf.new && mv -f /etc/nginx/conf.d/tm-limits.conf.new /etc/nginx/conf.d/tm-limits.conf",
+            "$GB:deploy/nginx/tm-api.conf > /etc/nginx/sites-available/tm-api.conf.new && chown root:root /etc/nginx/sites-available/tm-api.conf.new && chmod 0644 /etc/nginx/sites-available/tm-api.conf.new && mv -f /etc/nginx/sites-available/tm-api.conf.new /etc/nginx/sites-available/tm-api.conf",
+            "nginx -t && systemctl reload nginx",
+            "sudo -u tm bash $APP/deploy/health-check.sh"
           ], "executionTimeout": ["900"] }
           EOF
           CMD_ID=$(aws ssm send-command \

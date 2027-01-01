@@ -5,18 +5,19 @@ After=network.target tm-env-fetch.service
 Requires=tm-env-fetch.service
 
 [Service]
-User=django
-Group=www-data
+User=tm
+Group=tm
 UMask=0027
-WorkingDirectory=/var/www/django_websites/trainingmanager_server
+WorkingDirectory=/srv/tm/trainingmanager_server
 # Settings package is named with a hyphen ("django-trainingmanager"); wsgi.py
 # defaults to .settings.dev, so prod must be selected explicitly here.
 Environment=DJANGO_SETTINGS_MODULE=django-trainingmanager.settings.prod
+Environment=STATIC_ROOT=/srv/tm/static
 EnvironmentFile=/run/tm/.env
-ExecStart=/var/www/django_websites/trainingmanager_server/.venv/bin/gunicorn django-trainingmanager.wsgi:application -c /var/www/django_websites/trainingmanager_server/deploy/gunicorn.conf.py
+ExecStart=/srv/tm/trainingmanager_server/.venv/bin/gunicorn django-trainingmanager.wsgi:application -c /srv/tm/trainingmanager_server/deploy/gunicorn.conf.py
 ExecReload=/bin/kill -s HUP $MAINPID
 # Hardening (OPERATIONS.md §3.22): no privilege escalation, private /tmp, read-only
-# system (/usr, /boot, /etc). Never ProtectSystem=strict: /var/www (media, beat schedule)
+# system (/usr, /boot, /etc). Never ProtectSystem=strict: /srv
 # must stay writable.
 NoNewPrivileges=yes
 PrivateTmp=yes

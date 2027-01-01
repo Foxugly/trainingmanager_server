@@ -188,11 +188,11 @@ app `admin_2fa/`, ported from the fleet reference in Poker_server). API/JWT user
   `DJANGO_SETTINGS_MODULE` itself, `/run/tm/.env` does not):
 
   ```bash
-  sudo systemd-run --wait --pipe --quiet --uid=django --gid=www-data \
+  sudo systemd-run --wait --pipe --quiet --uid=tm --gid=tm \
     -p EnvironmentFile=/run/tm/.env \
     -p Environment=DJANGO_SETTINGS_MODULE=django-trainingmanager.settings.prod \
-    -p WorkingDirectory=/var/www/django_websites/trainingmanager_server \
-    /var/www/django_websites/trainingmanager_server/.venv/bin/python manage.py admin_2fa_reset <email>
+    -p WorkingDirectory=/srv/tm/trainingmanager_server \
+    /srv/tm/trainingmanager_server/.venv/bin/python manage.py admin_2fa_reset <email>
   ```
 
   deletes the user's devices (re-enrolment at the next admin login); `--unlock` only clears the delay.
